@@ -48,11 +48,7 @@ internal static class DecryptCommand
     /// </summary>
     public static List<(string Name, byte[] Data)> DecryptBundle(string bundlePath)
     {
-        var fileName = Path.GetFileName(bundlePath);
-        var logicalName = fileName.EndsWith(BundleExtension, StringComparison.OrdinalIgnoreCase)
-            ? fileName[..^BundleExtension.Length]
-            : Path.GetFileNameWithoutExtension(fileName);
-
+        var logicalName = LogicalName(bundlePath);
         var texts = new List<(string Name, byte[] Data)>();
         var manager = new AssetsManager();
         try
@@ -82,5 +78,14 @@ internal static class DecryptCommand
         }
 
         return texts;
+    }
+
+    /// <summary>bundle 的逻辑名：文件名去掉 .unity3d（不是这个扩展名就去掉最后一个扩展名）。</summary>
+    public static string LogicalName(string bundlePath)
+    {
+        var fileName = Path.GetFileName(bundlePath);
+        return fileName.EndsWith(BundleExtension, StringComparison.OrdinalIgnoreCase)
+            ? fileName[..^BundleExtension.Length]
+            : Path.GetFileNameWithoutExtension(fileName);
     }
 }
