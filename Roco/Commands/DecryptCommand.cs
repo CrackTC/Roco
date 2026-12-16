@@ -10,15 +10,8 @@ internal static class DecryptCommand
 {
     const string BundleExtension = ".unity3d";
 
-    public static void Run(CommandContext context, List<string> args)
+    public static void Run(string filePath)
     {
-        if (args.Count < 2)
-        {
-            Console.WriteLine("使用方法：decrypt <bundle文件路径>");
-            return;
-        }
-
-        var filePath = args[1];
         if (!File.Exists(filePath))
         {
             Console.WriteLine("文件 not exist 的说");

@@ -10,23 +10,15 @@ namespace Roco.Commands;
 /// </summary>
 internal static class EncryptCommand
 {
-    public static void Run(CommandContext context, List<string> args)
+    public static void Run(string indexPath, string sourceFilePath, string? bundlePath)
     {
-        if (args.Count < 2)
-        {
-            Console.WriteLine("使用方法：encrypt <要 patch 的源文件> [bundle文件路径]");
-            Console.WriteLine("  bundle 文件路径可选，留空则自动从资源服务器 download");
-            return;
-        }
-
-        var sourceFilePath = args[1];
         if (!File.Exists(sourceFilePath))
         {
             Console.WriteLine("源文件 not exist 的说");
             return;
         }
 
-        var patchFilePath = ResolvePatchFile(context, args, sourceFilePath);
+        var patchFilePath = ResolvePatchFile(indexPath, bundlePath, sourceFilePath);
         if (patchFilePath is null)
         {
             return;
@@ -65,13 +57,13 @@ internal static class EncryptCommand
     }
 
     /// <summary>确定要 patch 的 bundle：命令行给了就用，否则从资源服务器下载。</summary>
-    static string? ResolvePatchFile(CommandContext context, List<string> args, string sourceFilePath)
+    static string? ResolvePatchFile(string indexPath, string? bundlePath, string sourceFilePath)
     {
         // 命令行给了 bundle 就用它；没给时只有交互终端才问，stdin 被重定向就直接下载
         string? patchFilePath;
-        if (args.Count >= 3)
+        if (bundlePath is not null)
         {
-            patchFilePath = args[2];
+            patchFilePath = bundlePath;
         }
         else if (Console.IsInputRedirected is false)
         {
@@ -88,7 +80,7 @@ internal static class EncryptCommand
             return patchFilePath;
         }
 
-        var index = UpdateIndexCommand.Load(context.IndexPath);
+        var index = UpdateIndexCommand.Load(indexPath);
         // 根据源文件名推断 bundle 名。index 的 key 就是本地文件名（形如 xxx.unity3d），item.Name 是资源服务器上的
         // hash 文件名，所以按 key 查，查不到再退回"补 .unity3d"的老写法。
         var sourceName = Path.GetFileName(sourceFilePath);

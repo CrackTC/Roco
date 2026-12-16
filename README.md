@@ -9,21 +9,15 @@ dotnet build Roco/Roco.csproj
 之后用 `Roco/bin/Debug/net10.0/Roco.exe` 运行。
 
 ```
-使用方法：
-解密: Roco [--index <index路径>] [--download <下载目录>] decrypt <bundle文件路径>
-加密: Roco [--index <index路径>] [--download <下载目录>] encrypt <要 patch 的源文件> [bundle文件路径]
-更新资源 index: Roco [--index <index路径>] update-index
-下载全部资源:   Roco [--index <index路径>] [--download <下载目录>] --converted <已转换包目录> [--limit <个数>] [--delete-source] download-all
-
-选项：
-  --index <路径>     指定 index.json 的路径（默认: index.json）
-  --download <目录>  指定未转换包的下载目录（默认: downloads）
-  --converted <目录> 指定已转换包的输出目录；每下载完成/跳过一个包就转换成 WebGL 包放进去，
-                     该目录下已有通过校验、不比源包旧的同名包则跳过转换（对 download-all 必填）
-  --limit <个数>     只处理前 N 个资源，用于小批量试跑（默认: 0，即全部）
-  --delete-source    包转换成功后删除 --download 里的源包；下次运行 hash 没变就直接跳过下载和转换，
-                     hash 变了才重新下载、重新转换（只对 download-all 有效）
+解密: Roco decrypt <bundle文件路径>
+加密: Roco encrypt <要 patch 的源文件> [bundle文件路径] [--index <index路径>]
+更新资源 index: Roco update-index [--index <index路径>]
+下载全部资源:   Roco download-all --converted <已转换包目录> [--download <下载目录>] [--limit <个数>] [--delete-source] [--index <index路径>]
 ```
+
+`--index`（默认 `index.json`）写在命令前后都可以；`download-all` 自己的选项（`--converted`、`--download`、
+`--limit`、`--delete-source`）要写在 `download-all` 后面。每个命令的选项和说明用 `Roco <命令> --help` 查看。
+参数不对时打印错误和用法，退出码非 0。
 
 `decrypt` 把 bundle 里每个 TextAsset 解密后写到 bundle 旁边，文件名是 bundle 文件名去掉 `.unity3d`
 （也就是 index 的 key，不用 TextAsset 的 `m_Name`：`cd_jp.gtx.unity3d` 的 `m_Name` 是 `CD_jp.gtx`），
@@ -33,7 +27,7 @@ dotnet build Roco/Roco.csproj
 先小批量试跑再跑全量：
 
 ```
-Roco.exe --converted converted --limit 20 download-all
+Roco.exe download-all --converted converted --limit 20
 ```
 
 # 资源转换
@@ -71,7 +65,7 @@ index 当前的 hash，所以在那之前发生的、size 没变的内容变化�
 | 文件 | 内容 |
 | --- | --- |
 | `Roco/Program.cs` | 入口：解析参数、分发命令、统一报错 |
-| `Roco/CliOptions.cs` | 命令行选项、用法说明、命令上下文 |
+| `Roco/CliOptions.cs` | 命令行：用 System.CommandLine 定义的命令、参数和选项 |
 | `Roco/Commands/UpdateIndexCommand.cs` | `update-index`，以及被其它命令复用的 index 读取 |
 | `Roco/Commands/DecryptCommand.cs` | `decrypt` |
 | `Roco/Commands/EncryptCommand.cs` | `encrypt` |

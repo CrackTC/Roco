@@ -8,11 +8,11 @@ namespace Roco.Commands;
 /// </summary>
 internal static class UpdateIndexCommand
 {
-    public static void Run(CommandContext context)
+    public static void Run(string indexPath)
     {
         var index = Fetch();
-        Write(context.IndexPath, index);
-        Console.WriteLine($"index 已写入：{context.IndexPath}（version {index.Version}，{index.Items.Count} 项）");
+        Write(indexPath, index);
+        Console.WriteLine($"index 已写入：{indexPath}（version {index.Version}，{index.Items.Count} 项）");
     }
 
     /// <summary>下载最新的 index；本地 index 不存在时 <see cref="Load"/> 也会用它。</summary>

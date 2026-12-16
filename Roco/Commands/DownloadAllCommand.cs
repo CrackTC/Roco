@@ -75,23 +75,24 @@ internal sealed class DownloadAllCommand
     long lastProgressTime;
 
     /// <summary>下载并转换；参数有问题时返回 false（错误已经打印过），调用方不要再报完成。</summary>
-    public static bool Run(CommandContext context, CliOptions options)
+    public static bool Run(DownloadAllOptions options)
     {
-        var converted = options.ConvertedPath;
-        if (string.IsNullOrWhiteSpace(converted))
+        if (string.IsNullOrWhiteSpace(options.ConvertedPath))
         {
             Console.WriteLine("download-all 需要 --converted <已转换包目录>，否则下载完的包不会转换");
             return false;
         }
 
-        return new DownloadAllCommand().Execute(context, converted, options.Limit, options.DeleteSource);
+        return new DownloadAllCommand().Execute(options);
     }
 
-    bool Execute(CommandContext context, string convertedPath, int limit, bool deleteSource)
+    bool Execute(DownloadAllOptions options)
     {
+        var limit = options.Limit;
+        var deleteSource = options.DeleteSource;
         // 未转换的包和已转换的包是两个目录：转换好的包写到 --converted，源包留在 --download
-        downloadRoot = Path.GetFullPath(context.DownloadPath);
-        convertedRoot = Path.GetFullPath(convertedPath);
+        downloadRoot = Path.GetFullPath(options.DownloadPath);
+        convertedRoot = Path.GetFullPath(options.ConvertedPath);
         if (string.Equals(downloadRoot, convertedRoot, StringComparison.OrdinalIgnoreCase))
         {
             Console.WriteLine("--converted 不能和 --download 是同一个目录：转换要把包写到另一个目录");
@@ -105,7 +106,7 @@ internal sealed class DownloadAllCommand
         Directory.CreateDirectory(temporaryRoot);
 
         // 更新 index（写回本地 index.json）；拿不到新版本时用本地那份
-        var index = UpdateIndexCommand.LoadOrFetch(context.IndexPath);
+        var index = UpdateIndexCommand.LoadOrFetch(options.IndexPath);
         var completedVersionPath = Path.Combine(convertedRoot, CompletedVersionFileName);
         if (limit <= 0 && ReadCompletedVersion(completedVersionPath) == index.Version)
         {
