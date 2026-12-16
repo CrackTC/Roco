@@ -25,6 +25,11 @@ dotnet build Roco/Roco.csproj
                      hash 变了才重新下载、重新转换（只对 download-all 有效）
 ```
 
+`decrypt` 把 bundle 里每个 TextAsset 解密后写到 bundle 旁边，文件名是 bundle 文件名去掉 `.unity3d`
+（也就是 index 的 key，不用 TextAsset 的 `m_Name`：`cd_jp.gtx.unity3d` 的 `m_Name` 是 `CD_jp.gtx`），
+一个 bundle 里有多个 TextAsset 时，之后的在名字后加 `_<path id>`。所以 `decrypt` 写出来的文件可以直接交给
+`encrypt` 按名字去 index 里找 bundle。
+
 先小批量试跑再跑全量：
 
 ```
@@ -53,6 +58,9 @@ index 当前的 hash，所以在那之前发生的、size 没变的内容变化�
 
 转换后的包和下载下来的包**同名**：用的是 index 里的 key（本地文件名，形如 `ch_ex086_011ami.unity3d`），
 不是 `item.Name`（资源服务器上的 hash 文件名，形如 `9cc90a32….unity3d`）。下载时 `item.Name` 只用来拼 URL。
+
+一个包下载下来的大小和 index 的 size 对不上，或者等响应头、读正文时 60 秒没收到数据，都算这次下载失败，
+最多试 3 次。
 
 拉不到最新 index 时（网络不通等）会用本地 `index.json` 继续，两边都没有才报错。
 

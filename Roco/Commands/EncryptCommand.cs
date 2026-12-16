@@ -67,19 +67,20 @@ internal static class EncryptCommand
     /// <summary>确定要 patch 的 bundle：命令行给了就用，否则从资源服务器下载。</summary>
     static string? ResolvePatchFile(CommandContext context, List<string> args, string sourceFilePath)
     {
+        // 命令行给了 bundle 就用它；没给时只有交互终端才问，stdin 被重定向就直接下载
         string? patchFilePath;
-        if (args.Count < 3 && Console.IsInputRedirected is false)
+        if (args.Count >= 3)
+        {
+            patchFilePath = args[2];
+        }
+        else if (Console.IsInputRedirected is false)
         {
             Console.Write("请输入要 patch 的资源文件（留空自动从资源服务器 download）：");
             patchFilePath = Console.ReadLine();
         }
-        else if (Console.IsInputRedirected)
-        {
-            patchFilePath = null;
-        }
         else
         {
-            patchFilePath = args[2];
+            patchFilePath = null;
         }
 
         if (!string.IsNullOrWhiteSpace(patchFilePath))

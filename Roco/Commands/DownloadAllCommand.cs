@@ -18,6 +18,12 @@ internal sealed class DownloadAllCommand
     const int RetryDelayMs = 2000;
 
     /// <summary>
+    /// 等响应头、等正文的每一次读取都最多这么久，超时算这次下载失败、重试。
+    /// HttpClient.Timeout 只管到响应头为止，正文读到一半连接卡住时没有它就会一直等下去。
+    /// </summary>
+    static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
     /// --download 目录里的记录：每个源包对应 index 里的哪个 hash（文件名 → hash）。同名的包换了内容而 size 没变时，
     /// size 看不出来。两个 index 版本之间抽查：hash 没变的 10 个内容都没变（三个版本里也没有 hash 没变而 size 变了
     /// 的条目），所以 hash 没变就当作文件没变；hash 变了而 size 没变的 10 个里只有 1 个内容变了，所以 hash 变了
@@ -120,7 +126,7 @@ internal sealed class DownloadAllCommand
             + (limit > 0 ? $"（只处理前 {limit} 个）" : ""));
         Console.WriteLine($"未转换的包：{downloadRoot}");
         Console.WriteLine($"已转换的包：{convertedRoot}" + (deleteSource ? "（转换成功后删除源包）" : ""));
-        using var httpClient = new HttpClient();
+        using var httpClient = new HttpClient { Timeout = ReadTimeout };
         using var semaphore = new SemaphoreSlim(MaxConcurrency);
 
         void Log(string message)
@@ -321,7 +327,7 @@ internal sealed class DownloadAllCommand
                     try { File.Delete(filePath); } catch { }
                 }
 
-                var success = await DownloadAsync(label, fileName, item.Name, index.Version, downloadPath).ConfigureAwait(false);
+                var success = await DownloadAsync(label, fileName, item.Name, item.Size, index.Version, downloadPath).ConfigureAwait(false);
                 if (!success)
                 {
                     // size 没变的那种情况原来的源包还在，记录也留着，下次再比
@@ -376,8 +382,9 @@ internal sealed class DownloadAllCommand
             }
         }
 
-        // remoteName 是资源服务器上的 hash 文件名，displayName 是本地文件名（log 里用）
-        async Task<bool> DownloadAsync(string label, string displayName, string remoteName, int version, string filePath)
+        // remoteName 是资源服务器上的 hash 文件名，displayName 是本地文件名（log 里用）；
+        // 下下来的大小和 index 里的 size 对不上算这次失败，重试
+        async Task<bool> DownloadAsync(string label, string displayName, string remoteName, uint size, int version, string filePath)
         {
             var assetUrl = AssetUrls.ForBundle(version, remoteName);
 
@@ -387,7 +394,9 @@ internal sealed class DownloadAllCommand
                 {
                     using var response = await httpClient.GetStreamAsync(assetUrl).ConfigureAwait(false);
                     using var fileStream = File.Create(filePath);
-                    await response.CopyToAsync(fileStream).ConfigureAwait(false);
+                    await CopyWithReadTimeoutAsync(response, fileStream).ConfigureAwait(false);
+                    if (fileStream.Length != size)
+                        throw new InvalidDataException($"下载的大小 {fileStream.Length} 和 index 的 {size} 不一致");
 
                     if (attempt > 1)
                     {
@@ -474,6 +483,31 @@ internal sealed class DownloadAllCommand
         }
         Console.WriteLine(summary);
         return true;
+    }
+
+    /// <summary>把响应正文写进文件；一次读取 <see cref="ReadTimeout"/> 内没收到数据就当这次下载失败。</summary>
+    static async Task CopyWithReadTimeoutAsync(Stream source, Stream destination)
+    {
+        var buffer = new byte[81920];
+        while (true)
+        {
+            int read;
+            using (var idle = new CancellationTokenSource(ReadTimeout))
+            {
+                try
+                {
+                    read = await source.ReadAsync(buffer, idle.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (idle.IsCancellationRequested)
+                {
+                    throw new TimeoutException($"{ReadTimeout.TotalSeconds:F0} 秒没有收到数据");
+                }
+            }
+
+            if (read == 0)
+                return;
+            await destination.WriteAsync(buffer.AsMemory(0, read)).ConfigureAwait(false);
+        }
     }
 
     static int? ReadCompletedVersion(string path)
