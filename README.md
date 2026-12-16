@@ -15,6 +15,7 @@ dotnet build Roco/Roco.csproj
 下载全部资源:   Roco download-all --converted <已转换包目录> [--download <下载目录>] [--limit <个数>] [--delete-source] [--index <index路径>]
 下载指定资源:   Roco download <资源名>... --output <目录> [--concurrency <个数>] [--index <index路径>]
 文本转 CSV:     Roco gtx <bundle文件路径>... --output <目录> [--report <JSON路径>]
+TALK PARTY 转 CSV: Roco talk <bundle文件路径>... --output <目录> [--report <JSON路径>]
 歌词转 CSV:     Roco lyrics <bundle文件路径>... --output <目录> [--report <JSON路径>]
 ```
 
@@ -63,8 +64,8 @@ index 当前的 hash，所以在那之前发生的、size 没变的内容变化�
 
 # 文本同步（ParaTranz）
 
-`download`、`gtx`、`lyrics` 给把游戏文本同步到 ParaTranz 的程序（ocoR）用：选哪些包、包变没变、上传哪些文件
-由调用方决定，Roco 只负责下载和解析。这三个命令有任何一个资源或包失败时退出码为 1（其它命令出错时退出码仍是 0）。
+`download`、`gtx`、`talk`、`lyrics` 给把游戏文本同步到 ParaTranz 的程序（ocoR）用：选哪些包、包变没变、上传哪些文件
+由调用方决定，Roco 只负责下载和解析。这几个命令有任何一个资源或包失败时退出码为 1（其它命令出错时退出码仍是 0）。
 
 - `download` 按 `--index` 下载指定的资源到 `--output`，资源名写 index 的 key（如 `cd_jp.gtx.unity3d`），文件也以它命名。
   那里已有和 index 一样大的同名文件就跳过，不转换，也不记录 hash。下载失败的处理同 `download-all`；
@@ -72,6 +73,10 @@ index 当前的 hash，所以在那之前发生的、size 没变的内容变化�
 - `gtx` 解密每个 bundle 里的 TextAsset（命名同 `decrypt`），把 `key^原文|key^原文|…` 按 `|` 拆成条目、
   在第一个 `^` 处分开、去掉首尾空白（空白的范围同 Python 的 `str.strip()`），每个 TextAsset 写成
   `--output/<TextAsset 名>.csv`（如 `cd_jp.gtx.csv`）。
+- `talk` 读 `event_unit_talk_<id>.unity3d`（THEATER TALK PARTY☆ 的对话）：里面的 TextAsset 是没有加密的 JSON
+  `{"commands": [...]}`，台词、标题和大字/小字都在命令的 `text` 里。每个 `text` 不为空的命令一行（去掉首尾空白，同 `gtx`），
+  key 为 `<TextAsset 名>_<命令在 commands 里的三位序号>`（从 000 起；不用命令的 `label`，它在有的 talk 里有重复），
+  写成 `--output/<TextAsset 名>.csv`（如 `event_unit_talk_876.csv`）。Working 活动的对话不在资源包里（要从游戏 API 拿），这里没有。
 - `lyrics` 读 `scrobj_<歌>.unity3d` 里 MonoBehaviour 的 `scenario` 行，`type` 为 11 的行的 `str` 是歌词
   （去掉空串和 `ci_` 开头的贴图 id），每个包写成 `--output/<包名>_lyrics.gtx.csv`，key 为
   `lyric_<包名>_<三位序号>`（从 000 起）。没有歌词的包不写文件。
@@ -91,8 +96,8 @@ CSV 是 ParaTranz 的源文件格式：每行 `key,原文,,`（译文和备注�
 }
 ```
 
-`Error` 不是 `null` 时这个包失败了，不会写出 CSV。`TextHash` 只有 `gtx` 有：包里全部 TextAsset 的明文依次拼起来的
-SHA-256（小写十六进制），文本没变它就不变，可以拿来判断要不要重新上传。`lyrics` 的包没有歌词时 `Files` 为空、
+`Error` 不是 `null` 时这个包失败了，不会写出 CSV。`TextHash` 只有 `gtx` 和 `talk` 有：包里全部 TextAsset 的内容（`gtx` 是解密后的明文，`talk` 是 JSON 原文）
+依次拼起来的 SHA-256（小写十六进制），文本没变它就不变，可以拿来判断要不要重新上传。`lyrics` 的包没有歌词时 `Files` 为空、
 `Error` 为 `null`。
 
 ## 代码结构
@@ -109,9 +114,10 @@ SHA-256（小写十六进制），文本没变它就不变，可以拿来判断�
 | `Roco/Commands/DownloadAllCommand.cs` | `download-all`，下载 + 逐包转换 |
 | `Roco/Commands/DownloadCommand.cs` | `download` |
 | `Roco/Commands/GtxCommand.cs` | `gtx`，gtx 文本的拆分 |
+| `Roco/Commands/TalkCommand.cs` | `talk`，TALK PARTY 对话的拆分 |
 | `Roco/Commands/LyricsCommand.cs` | `lyrics`，歌词的读取 |
 | `Roco/BundleDownloader.cs` | `download-all`/`download` 共用的单个 bundle 下载（大小校验、超时、重试） |
-| `Roco/ParaTranzCsv.cs` | ParaTranz CSV 的写法、`gtx`/`lyrics` 的报告格式 |
+| `Roco/ParaTranzCsv.cs` | ParaTranz CSV 的写法、`gtx`/`talk` 共用的逐包转换、报告格式 |
 | `Roco/ModelBundlePlatformConverter.cs` | bundle → WebGL 的转换实现 |
 | `Roco/IndexModels.cs` | index.json 的数据模型与序列化上下文 |
 | `Roco/BundleCrypto.cs` | TextAsset 的密钥和解密（`decrypt`/`encrypt`/`gtx` 共用） |

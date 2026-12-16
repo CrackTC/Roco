@@ -46,7 +46,12 @@ internal static class DecryptCommand
     /// 大小写和 index 的 key 不一样，而 index 的 key 才是 encrypt 查 bundle、ParaTranz 上文件名用的名字。
     /// 第一个 TextAsset 就用逻辑名，之后的在后面加 _&lt;path id&gt;。
     /// </summary>
-    public static List<(string Name, byte[] Data)> DecryptBundle(string bundlePath)
+    public static List<(string Name, byte[] Data)> DecryptBundle(string bundlePath) => ReadTextAssets(bundlePath, true);
+
+    /// <summary>
+    /// 同 <see cref="DecryptBundle"/>，只是 decrypt 为 false 时原样返回 m_Script：TALK PARTY 的 JSON 这类 TextAsset 没有加密。
+    /// </summary>
+    public static List<(string Name, byte[] Data)> ReadTextAssets(string bundlePath, bool decrypt)
     {
         var logicalName = LogicalName(bundlePath);
         var texts = new List<(string Name, byte[] Data)>();
@@ -66,7 +71,8 @@ internal static class DecryptCommand
                 foreach (var textInfo in fileInst.file.GetAssetsOfType(AssetClassID.TextAsset))
                 {
                     var textBase = manager.GetBaseField(fileInst, textInfo);
-                    var data = BundleCrypto.DecryptText(textBase["m_Script"].AsByteArray);
+                    var script = textBase["m_Script"].AsByteArray;
+                    var data = decrypt ? BundleCrypto.DecryptText(script) : script;
                     var name = texts.Count == 0 ? logicalName : $"{logicalName}_{textInfo.PathId}";
                     texts.Add((name, data));
                 }

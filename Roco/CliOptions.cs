@@ -26,11 +26,12 @@ internal static class CliOptions
         root.Subcommands.Add(DownloadAll(index));
         root.Subcommands.Add(Download(index));
         root.Subcommands.Add(Gtx());
+        root.Subcommands.Add(Talk());
         root.Subcommands.Add(Lyrics());
         return root;
     }
 
-    // download、gtx、lyrics 是给 ocoR 这样的程序调用的：有资源失败或者出错时退出码是 1（老命令出错时一直是 0）
+    // download、gtx、talk、lyrics 是给 ocoR 这样的程序调用的：有资源失败或者出错时退出码是 1（老命令出错时一直是 0）
     static int Checked(Func<int> run)
     {
         try
@@ -111,6 +112,24 @@ internal static class CliOptions
             report,
         };
         command.SetAction(result => Checked(() => GtxCommand.Run(
+            result.GetRequiredValue(bundles), result.GetRequiredValue(output), result.GetValue(report))));
+        return command;
+    }
+
+    static Command Talk()
+    {
+        var bundles = Bundles();
+        var output = Output("CSV 的输出目录");
+        var report = Report();
+        var command = new Command("talk",
+            "取 event_unit_talk_*.unity3d（TALK PARTY）里的台词和标题，每个 TextAsset 写成一个 ParaTranz CSV（<TextAsset 名>.csv，"
+            + "key 为 <TextAsset 名>_<命令的三位序号>）；报告的 TextHash 是 JSON 原文的 SHA-256。有包失败时退出码为 1")
+        {
+            bundles,
+            output,
+            report,
+        };
+        command.SetAction(result => Checked(() => TalkCommand.Run(
             result.GetRequiredValue(bundles), result.GetRequiredValue(output), result.GetValue(report))));
         return command;
     }
